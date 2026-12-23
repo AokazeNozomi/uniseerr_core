@@ -1300,6 +1300,49 @@ void main() {
         throwsA(isA<shelf.HijackException>()),
       );
     });
+
+    test(
+      'PublicHttpClient and NoRedirectHttpClient preserve RFC 9112 Host header',
+      () async {
+        String? lastHostHeader;
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((HttpRequest request) async {
+          lastHostHeader = request.headers.value(HttpHeaders.hostHeader);
+          request.response
+            ..statusCode = HttpStatus.ok
+            ..write('ok');
+          await request.response.close();
+        });
+
+        final noRedirect = NoRedirectHttpClient();
+        addTearDown(noRedirect.close);
+        final internalResponse = await noRedirect.get(
+          Uri.parse('http://127.0.0.1:${server.port}/ping'),
+        );
+        expect(internalResponse.statusCode, 200);
+        expect(lastHostHeader, '127.0.0.1:${server.port}');
+
+        final publicClient = PublicHttpClient(
+          dnsLookup: (_) async => <InternetAddress>[
+            InternetAddress('93.184.216.34'),
+          ],
+          socketConnector: (address, port, {timeout}) {
+            return Socket.connect(
+              InternetAddress.loopbackIPv4,
+              server.port,
+              timeout: timeout,
+            );
+          },
+        );
+        addTearDown(publicClient.close);
+        final publicResponse = await publicClient.get(
+          Uri.parse('http://example.com:${server.port}/ping'),
+        );
+        expect(publicResponse.statusCode, 200);
+        expect(lastHostHeader, 'example.com:${server.port}');
+      },
+    );
   });
 }
 

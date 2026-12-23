@@ -144,9 +144,12 @@ void _abortRequest(HttpClientRequest ioRequest) {
 
 void _applyRequestHeaders(
   HttpClientRequest ioRequest,
+  Uri uri,
   Map<String, String> headers,
 ) {
   ioRequest.headers.clear();
+  ioRequest.headers.host = uri.host;
+  ioRequest.headers.port = uri.port;
   for (final entry in headers.entries) {
     final lowerName = entry.key.toLowerCase();
     if (_hopByHopManagedHeaders.contains(lowerName)) {
@@ -333,7 +336,7 @@ class PublicHttpClient extends http.BaseClient {
         ioRequest.persistentConnection = false;
 
         final dropBody = bodyBytes == null || bodyBytes.isEmpty;
-        _applyRequestHeaders(ioRequest, currentHeaders);
+        _applyRequestHeaders(ioRequest, currentUri, currentHeaders);
         if (!dropBody) {
           ioRequest.contentLength = bodyBytes.length;
           ioRequest.add(bodyBytes);
@@ -528,7 +531,7 @@ class NoRedirectHttpClient extends http.BaseClient {
       ioRequest.followRedirects = false;
       ioRequest.persistentConnection = request.persistentConnection;
 
-      _applyRequestHeaders(ioRequest, request.headers);
+      _applyRequestHeaders(ioRequest, request.url, request.headers);
       final requestContentLength = request.contentLength;
       if (requestContentLength != null && requestContentLength >= 0) {
         ioRequest.contentLength = requestContentLength;
