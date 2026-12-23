@@ -1,6 +1,6 @@
 name: uniseerr_dlsite
 description: Clean retail DLsite public catalog, per-user Play v3 purchased library, and standard archive client for UniSeerr, Inkarr, and Phonarr (zero DRM circumvention or descrambling).
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/AokazeNozomi/uniseerr_core
 publish_to: none
 

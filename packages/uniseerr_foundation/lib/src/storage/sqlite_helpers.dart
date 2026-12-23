@@ -1,9 +1,35 @@
+import 'dart:ffi' as ffi;
 import 'dart:io';
 
 import 'package:path/path.dart' as path;
+import 'package:sqlite3/open.dart' as sqlite_open;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../files/path_safety.dart';
+
+bool _linuxSqliteOverrideInstalled = false;
+
+ffi.DynamicLibrary _openLinuxSqliteLibrary() {
+  for (final candidate in const <String>['libsqlite3.so.0', 'libsqlite3.so']) {
+    try {
+      return ffi.DynamicLibrary.open(candidate);
+    } on ArgumentError {
+      continue;
+    }
+  }
+  return ffi.DynamicLibrary.open('libsqlite3.so.0');
+}
+
+void _ensureLinuxSqliteLibraryLoaded() {
+  if (_linuxSqliteOverrideInstalled || !Platform.isLinux) {
+    return;
+  }
+  sqlite_open.open.overrideFor(
+    sqlite_open.OperatingSystem.linux,
+    _openLinuxSqliteLibrary,
+  );
+  _linuxSqliteOverrideInstalled = true;
+}
 
 /// Represents a versioned, forward-only SQLite schema migration.
 class DatabaseMigration {
@@ -75,6 +101,7 @@ class SqliteDatabaseManager {
       }
     }
 
+    _ensureLinuxSqliteLibraryLoaded();
     final database = isMemory ? sqlite3.openInMemory() : sqlite3.open(filePath);
     try {
       _configurePragmas(
